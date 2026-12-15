@@ -1,4 +1,7 @@
-from typing import List
+from __future__ import annotations
+
+from typing import List, Optional
+
 from llm_detective.models import Response, Riddle, AnalysisResult, Fingerprint
 from llm_detective.detectors.registry import DetectorRegistry
 from llm_detective.detectors.base import DetectionResult
@@ -10,8 +13,45 @@ import llm_detective.detectors.gpt4
 import llm_detective.detectors.gpt35
 import llm_detective.detectors.llama
 
-def analyze_responses(responses: List[Response], riddles: List[Riddle]) -> AnalysisResult:
-    """旧版本分析函数,保持向后兼容"""
+
+# API model names that each fingerprint detector is able to verify.
+_MODEL_FAMILIES = (
+    ("gpt-4", "gpt-4"),
+    ("gpt-3.5", "gpt-3.5"),
+    ("gpt-35", "gpt-3.5"),  # Azure-style naming, e.g. gpt-35-turbo
+    ("llama", "llama"),
+)
+
+
+def detectors_for_model(model: str) -> List[str]:
+    """Map an API model name to the fingerprint detector that should verify it.
+
+    Raises:
+        ValueError: when no fingerprint exists for the requested model.
+    """
+    normalized = (model or "").strip().lower()
+    for marker, detector_name in _MODEL_FAMILIES:
+        if marker in normalized:
+            return [detector_name]
+
+    supported = ", ".join(f"*{marker}*" for marker, _ in _MODEL_FAMILIES)
+    raise ValueError(
+        f"No fingerprint detector for model '{model}'. "
+        f"Supported model families: {supported}."
+    )
+
+
+def analyze_responses(
+    responses: List[Response],
+    riddles: List[Riddle],
+    enabled_detectors: Optional[List[str]] = None,
+) -> AnalysisResult:
+    """Analyze responses against the configured fingerprint detectors.
+
+    When ``enabled_detectors`` is omitted, every registered detector is used.
+    The CLI passes the detector selected from ``--model`` so the verdict is
+    tied to the model the caller is actually trying to verify.
+    """
     # 转换为新格式
     fingerprints = []
     for riddle in riddles:
@@ -27,14 +67,13 @@ def analyze_responses(responses: List[Response], riddles: List[Riddle]) -> Analy
         )
         fingerprints.append(fingerprint)
 
-    # 使用配置指定只检测 GPT-4,保持旧版本行为
-    config = AnalysisConfig(enabled_detectors=["gpt-4"])
+    config = AnalysisConfig(enabled_detectors=enabled_detectors)
     return analyze_with_fingerprints(responses, fingerprints, config)
 
 def analyze_with_fingerprints(
     responses: List[Response],
     fingerprints: List[Fingerprint],
-    config: AnalysisConfig | None = None
+    config: Optional[AnalysisConfig] = None
 ) -> AnalysisResult:
     """使用新架构分析响应"""
     if config is None:

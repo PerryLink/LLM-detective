@@ -44,18 +44,24 @@ pip install -e .
 
 ```bash
 # Basic usage | 基本使用
-sherlock check --key "your-api-key" --url "https://api.openai.com/v1" --model "gpt-4"
+sherlock --key "your-api-key" --url "https://api.openai.com/v1" --model "gpt-4"
 
 # Example output | 示例输出
 # ✅ VERIFIED (Confidence: 95.5%)
 # All responses match GPT-4 patterns
 ```
 
+> `sherlock` is a single-command CLI: pass options directly (there is no
+> `check` subcommand).
+
 ### Command Options | 命令选项
 
 - `--key` - Your API key | 你的 API 密钥
 - `--url` - API endpoint URL | API 端点 URL
 - `--model` - Model name to test | 要测试的模型名称
+  - Fingerprint detectors are selected from the model family:
+    `gpt-4*` → GPT-4, `gpt-3.5*`/`gpt-35*` → GPT-3.5, `llama*` → Llama.
+    Unsupported model families are rejected before any API request is made.
 
 ## 📁 Project Structure | 项目结构
 

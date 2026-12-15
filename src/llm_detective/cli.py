@@ -6,7 +6,7 @@ from rich.progress import Progress, SpinnerColumn, TextColumn
 from openai import AuthenticationError, APIError, APITimeoutError
 from llm_detective.fingerprints import get_riddles
 from llm_detective.examiner import run_examination
-from llm_detective.analyzer import analyze_responses
+from llm_detective.analyzer import analyze_responses, detectors_for_model
 
 app = typer.Typer()
 console = Console()
@@ -21,6 +21,12 @@ def check(
     """Check if an LLM API is genuine"""
     console.print("🔍 LLM Detective - Analyzing API...\n", style="bold cyan")
 
+    try:
+        enabled_detectors = detectors_for_model(model)
+    except ValueError as exc:
+        console.print(f"❌ {exc}", style="bold red")
+        raise typer.Exit(code=1)
+
     riddles = get_riddles()
 
     try:
@@ -32,7 +38,9 @@ def check(
             progress.add_task(description="Testing with fingerprint questions...", total=None)
             responses = asyncio.run(run_examination(key, url, model, riddles, timeout))
 
-        result = analyze_responses(responses, riddles)
+        result = analyze_responses(
+            responses, riddles, enabled_detectors=enabled_detectors
+        )
 
         console.print()
         if result.verdict == "VERIFIED":
